@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Spotify QR Code Generator — Saveable (Left saved list, horizontal items)</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --accent:#1db954;
+    --muted:#9aa4b2;
+    --glass: rgba(255,255,255,0.03);
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:Inter,system-ui,Arial,Helvetica,sans-serif;
+    background:linear-gradient(180deg,#071028 0%, #081427 100%);
+    color:#e6eef6;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+  }
+
+  /* Layout: left column saved list, right column generator+preview */
+  .card{
+    width:100%;
+    max-width:1200px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:var(--radius);
+    padding:20px;
+    box-shadow: 0 8px 30px rgba(2,6,23,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+    display:grid;
+    grid-template-columns: 360px 1fr; /* left: saved list; right: main content */
+    gap:20px;
+  }
+
+  /* Left panel (Saved items + examples stacked) */
+  .left-panel{
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+
+  h1{font-size:20px;margin:0 0 6px 0}
+  p.lead{color:var(--muted); margin:0 0 18px 0; font-size:13px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
+  .input-row{display:flex;gap:8px}
+  input[type="text"], input[type="search"]{
+    flex:1;
+    padding:10px 12px;
+    background:var(--glass);
+    border:1px solid rgba(255,255,255,0.04);
+    border-radius:10px;
+    color:inherit;
+    outline:none;
+    font-size:14px;
+  }
+  button{
+    background:linear-gradient(180deg,var(--accent), #14b34a);
+    color:#04210b;
+    border:none;
+    border-radius:10px;
+    padding:10px 14px;
+    font-weight:600;
+    cursor:pointer;
+    box-shadow: 0 6px 18px rgba(27,185,83,0.18);
+  }
+  .small{
+    padding:8px 10px;
+    border-radius:8px;
+    font-size:13px;
+  }
+  .options{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .preview{
+    background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+    border-radius:10px;
+    padding:18px;
+    text-align:center;
+    min-height:360px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    border:1px solid rgba(255,255,255,0.03);
+  }
+  .qrcode-img{
+    width:260px;
+    height:260px;
+    border-radius:8px;
+    background:#fff;
+    display:block;
+    object-fit:contain;
+    box-shadow: 0 8px 24px rgba(2,6,23,0.6);
+  }
+  .meta{margin-top:12px;color:var(--muted);font-size:13px}
+  .right-panel{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .examples{display:flex;flex-direction:column;gap:8px;}
+  .example-btn{
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.03);
+    padding:10px;
+    border-radius:8px;
+    text-align:left;
+    cursor:pointer;
+    color:var(--muted);
+    font-size:13px;
+  }
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  .muted{color:var(--muted)}
+  .bottom-row{display:flex;gap:8px;align-items:center; margin-top:10px; flex-wrap:wrap}
+  a.open-spotify{
+    color:var(--accent);
+    text-decoration:none;
+    font-weight:700;
+    font-size:13px;
+  }
+  .note{font-size:12px;color:var(--muted); margin-top:10px}
+  footer{grid-column:1 / -1; text-align:center; margin-top:6px; color:var(--muted); font-size:12px}
+
+  /* Saved list: horizontal item layout (pahiga) */
+  .saved-list{display:flex;flex-direction:column;gap:10px;max-height:700px;overflow:auto;padding-right:6px}
+  .saved-item{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    padding:10px;
+    border-radius:8px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+    border:1px solid rgba(255,255,255,0.02);
+    min-height:90px;
+  }
+  .saved-item img{width:86px;height:86px;border-radius:6px;background:#fff;object-fit:cover;flex-shrink:0}
+  .saved-meta{flex:1;min-width:0}
+  .saved-meta .title{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .saved-meta .sub{font-size:12px;color:var(--muted);margin-top:6px}
+  .saved-actions{display:flex;flex-direction:column;gap:6px}
+  .tiny{padding:6px 10px;font-size:13px;border-radius:8px;background:linear-gradient(180deg,var(--accent), #14b34a);color:#04210b;border:0;cursor:pointer}
+
+  /* Examples block inside left panel */
+  .left-examples{
+    border-radius:8px;
+    padding:12px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));
+    border:1px solid rgba(255,255,255,0.02);
+  }
+
+  @media (max-width:960px){
+    .card{grid-template-columns:1fr; padding:18px}
+    .left-panel{order:2}
+    .right-panel{order:1}
+  }
+</style>
+</head>
+<body>
+<div class="card" role="main" aria-labelledby="title">
+
+  <!-- LEFT: Saved QR Codes + Examples -->
+  <div class="left-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:16px">Saved QR Codes</strong>
+      <button id="clearAll" class="small" title="Remove all saved QR codes">Clear all</button>
+    </div>
+
+    <div class="saved-list" id="savedList">
+      <!-- saved items injected here -->
+    </div>
+
+    <div class="left-examples">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:14px">Example Spotify links</strong>
+        <span class="muted" style="font-size:12px">click to load</span>
+      </div>
+      <div class="examples" style="margin-top:6px">
+        <button class="example-btn" data-url="https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC">Track — example</button>
+        <button class="example-btn" data-url="https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M">Playlist — Today's Top Hits</button>
+        <button class="example-btn" data-url="spotify:album:1ATL5GLyefJaxhQzSPVrLX">Album — spotify: URI</button>
+        <button class="example-btn" data-url="https://open.spotify.com/artist/3WrFJ7ztbogyGnTHbHJFl2">Artist — The Beatles</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Generator + Preview + Controls -->
+  <div class="right-panel">
+    <div>
+      <h1 id="title">Spotify QR Code Generator</h1>
+      <p class="lead">Paste a Spotify link or URI and generate a QR code. You can name and save generated QR images — saved items persist across reloads/exits.</p>
+
+      <label for="url">Spotify URL or URI</label>
+      <div class="input-row">
+        <input id="url" type="text" placeholder="e.g. https://open.spotify.com/track/XXXXXXXX or spotify:track:XXXXXXXX" value="https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC" />
+        <button id="generate">Generate</button>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:10px;align-items:center;">
+        <div style="flex:1">
+          <label for="customName">Custom name (for saving)</label>
+          <input id="customName" type="text" placeholder="Give it a name (e.g. 'Party playlist')" />
+        </div>
+        <div style="width:140px">
+          <label style="opacity:0">save</label>
+          <button id="save" class="small" style="width:100%">Save</button>
+        </div>
+      </div>
+
+      <div class="options">
+        <button id="short" class="small">Use short link (open.spotify)</button>
+        <button id="copyLink" class="small">Copy link</button>
+        <button id="clear" class="small">Clear</button>
+      </div>
+
+      <div class="bottom-row">
+        <button id="download" class="small">Download PNG</button>
+        <a id="openLink" class="open-spotify" href="#" target="_blank" rel="noopener">Open in Spotify</a>
+        <span class="muted" id="status" style="margin-left:auto"></span>
+      </div>
+
+      <p class="note">Tip: For the Spotify app on mobile use spotify: URIs (e.g. spotify:track:ID). Saving stores the image (if possible) and the link+name in localStorage.</p>
+    </div>
+
+    <div class="preview" aria-live="polite">
+      <img id="qrcode" class="qrcode-img" alt="Generated QR code for Spotify link" src="" />
+      <div class="meta" id="meta">QR preview will appear here.</div>
+    </div>
+
+    <footer>Made for Spotify QR — single-file HTML • QR image provided by api.qrserver.com (client-side save uses canvas/dataURL when CORS permits)</footer>
+  </div>
+</div>
+
+<script>
+/* Storage schema:
+  savedQRCodes = [
+    { id, name, payload, ts, dataUrl? }
+  ]
+*/
+
+const urlInput = document.getElementById('url');
+const generateBtn = document.getElementById('generate');
+const qrcodeImg = document.getElementById('qrcode');
+const meta = document.getElementById('meta');
+const downloadBtn = document.getElementById('download');
+const openLink = document.getElementById('openLink');
+const copyLinkBtn = document.getElementById('copyLink');
+const clearBtn = document.getElementById('clear');
+const shortBtn = document.getElementById('short');
+const status = document.getElementById('status');
+const saveBtn = document.getElementById('save');
+const customNameInput = document.getElementById('customName');
+const savedList = document.getElementById('savedList');
+const clearAllBtn = document.getElementById('clearAll');
+
+const examples = document.querySelectorAll('.example-btn');
+examples.forEach(b=>{
+  b.addEventListener('click',()=>{
+    urlInput.value = b.dataset.url;
+    generateQR();
+  });
+});
+
+function sanitizeLink(input){
+  input = (input||'').trim();
+  if(!input) return '';
+  return input;
+}
+
+function spotifyUriToHttps(uri){
+  if(!uri) return '';
+  if(uri.startsWith('spotify:')){
+    const parts = uri.split(':');
+    if(parts.length >= 3){
+      const type = parts[1];
+      const id = parts[2];
+      return `https://open.spotify.com/${type}/${id}`;
+    }
+  }
+  return uri;
+}
+
+function buildQrUrl(data, size=300){
+  const base = 'https://api.qrserver.com/v1/create-qr-code/';
+  const params = new URLSearchParams({
+    size: `${size}x${size}`,
+    data: data,
+    margin: 0,
+  });
+  return `${base}?${params.toString()}`;
+}
+
+function setStatus(text, ms){
+  status.textContent = text||'';
+  if(ms) setTimeout(()=> { if(status.textContent===text) status.textContent = '' }, ms);
+}
+
+async function preloadImage(src, crossOrigin = "anonymous"){
+  return new Promise((resolve,reject)=>{
+    const img = new Image();
+    if(crossOrigin) img.crossOrigin = crossOrigin;
+    img.onload = ()=>resolve(img);
+    img.onerror = ()=>reject(new Error('Image load error'));
+    img.src = src;
+  });
+}
+
+async function generateQR(){
+  const raw = sanitizeLink(urlInput.value);
+  if(!raw){
+    setStatus('Please enter a Spotify link or URI.', 3000);
+    return;
+  }
+  const payload = raw;
+  qrcodeImg.src = buildQrUrl(payload, 300);
+  meta.textContent = `QR generated for: ${payload}`;
+  openLink.href = spotifyUriToHttps(payload);
+  openLink.setAttribute('aria-label', 'Open Spotify link');
+  try {
+    setStatus('Generating QR…');
+    await preloadImage(buildQrUrl(payload, 520));
+    setStatus('');
+  } catch(e){
+    setStatus('Preview generated. Some browsers may block saving due to CORS.', 4000);
+  }
+}
+
+generateBtn.addEventListener('click', generateQR);
+
+downloadBtn.addEventListener('click', async ()=>{
+  const raw = sanitizeLink(urlInput.value);
+  if(!raw){
+    setStatus('Enter a link first.', 3000); return;
+  }
+  try {
+    setStatus('Preparing download…');
+    const qrSrc = buildQrUrl(raw, 1000);
+    const img = await preloadImage(qrSrc);
+    const dataUrl = drawImageToDataUrl(img);
+    triggerDownloadDataUrl(dataUrl, makeFileName(raw));
+    setStatus('Downloaded!', 3000);
+  } catch(e){
+    console.error(e);
+    setStatus('Download failed — CORS or network issue. Try right-clicking the preview and "Save image as..."', 6000);
+  }
+});
+
+function drawImageToDataUrl(img){
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth || 1000;
+  canvas.height = img.naturalHeight || 1000;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/png');
+}
+
+function triggerDownloadDataUrl(dataUrl, filename){
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function makeFileName(link){
+  try {
+    const u = new URL( spotifyUriToHttps(link) );
+    const parts = u.pathname.split('/').filter(Boolean);
+    const id = parts[1] || parts[0] || 'spotify';
+    const type = parts[0] || 'link';
+    const ts = new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+    return `spotify-qr-${type}-${id}-${ts}.png`;
+  } catch(e){
+    return 'spotify-qr.png';
+  }
+}
+
+// -- Save functionality --
+saveBtn.addEventListener('click', async ()=>{
+  const raw = sanitizeLink(urlInput.value);
+  const name = (customNameInput.value || '').trim() || null;
+  if(!raw){
+    setStatus('Enter something to save first.', 2000); return;
+  }
+  const id = 'qr_' + Date.now();
+  const item = { id, name: name || raw, payload: raw, ts: Date.now() };
+
+  setStatus('Saving…');
+  try {
+    const qrSrc = buildQrUrl(raw, 1000);
+    const img = await preloadImage(qrSrc);
+    item.dataUrl = drawImageToDataUrl(img);
+    saveItemToStorage(item);
+    renderSavedList();
+    setStatus('Saved (image included).', 3000);
+  } catch(e){
+    saveItemToStorage(item);
+    renderSavedList();
+    setStatus('Saved (image not embedded due to CORS). You can regenerate when loading.', 4000);
+  }
+});
+
+function getSavedFromStorage(){
+  try {
+    const raw = localStorage.getItem('savedQRCodes');
+    return raw ? JSON.parse(raw) : [];
+  } catch(e){
+    return [];
+  }
+}
+function saveItemToStorage(item){
+  const arr = getSavedFromStorage();
+  arr.unshift(item); // newest first
+  if(arr.length > 50) arr.length = 50;
+  localStorage.setItem('savedQRCodes', JSON.stringify(arr));
+}
+function removeItemFromStorage(id){
+  const arr = getSavedFromStorage().filter(x=>x.id !== id);
+  localStorage.setItem('savedQRCodes', JSON.stringify(arr));
+}
+
+clearAllBtn.addEventListener('click', ()=>{
+  if(!confirm('Remove all saved QR codes?')) return;
+  localStorage.removeItem('savedQRCodes');
+  renderSavedList();
+});
+
+function renderSavedList(){
+  const arr = getSavedFromStorage();
+  savedList.innerHTML = '';
+  if(arr.length === 0){
+    savedList.innerHTML = '<div class="muted" style="font-size:13px">No saved QR codes yet.</div>';
+    return;
+  }
+  arr.forEach(item=>{
+    const el = document.createElement('div');
+    el.className = 'saved-item';
+    const thumb = document.createElement('img');
+    thumb.alt = item.name || 'QR';
+    if(item.dataUrl){
+      thumb.src = item.dataUrl;
+    } else {
+      thumb.src = buildQrUrl(item.payload, 120);
+    }
+    const metaDiv = document.createElement('div');
+    metaDiv.className = 'saved-meta';
+    const title = document.createElement('div');
+    title.className = 'title';
+    title.textContent = item.name || item.payload;
+    const sub = document.createElement('div');
+    sub.className = 'sub';
+    sub.textContent = new Date(item.ts).toLocaleString();
+    metaDiv.appendChild(title);
+    metaDiv.appendChild(sub);
+
+    const actions = document.createElement('div');
+    actions.className = 'saved-actions';
+
+    const loadBtn = document.createElement('button');
+    loadBtn.className = 'tiny';
+    loadBtn.textContent = 'Load';
+    loadBtn.addEventListener('click', async ()=>{
+      urlInput.value = item.payload;
+      if(item.dataUrl){
+        qrcodeImg.src = item.dataUrl;
+        meta.textContent = `Loaded saved: ${item.name}`;
+        openLink.href = spotifyUriToHttps(item.payload);
+      } else {
+        generateQR();
+      }
+      customNameInput.value = item.name || '';
+      setStatus('Loaded saved item.', 2000);
+    });
+
+    const dlBtn = document.createElement('button');
+    dlBtn.className = 'tiny';
+    dlBtn.textContent = 'Download';
+    dlBtn.addEventListener('click', async ()=>{
+      try {
+        if(item.dataUrl){
+          triggerDownloadDataUrl(item.dataUrl, (item.name || 'spotify-qr') + '.png');
+          setStatus('Downloaded saved image.', 2000);
+        } else {
+          setStatus('Preparing download…');
+          const img = await preloadImage(buildQrUrl(item.payload, 1000));
+          const dataUrl = drawImageToDataUrl(img);
+          triggerDownloadDataUrl(dataUrl, makeFileName(item.payload));
+          setStatus('Downloaded!',2000);
+        }
+      } catch(e){
+        console.error(e);
+        setStatus('Download failed (CORS or network). Try "Load" then right-click preview to save.',5000);
+      }
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'tiny';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', ()=>{
+      if(!confirm('Delete this saved QR?')) return;
+      removeItemFromStorage(item.id);
+      renderSavedList();
+      setStatus('Deleted.', 1500);
+    });
+
+    actions.appendChild(loadBtn);
+    actions.appendChild(dlBtn);
+    actions.appendChild(delBtn);
+
+    el.appendChild(thumb);
+    el.appendChild(metaDiv);
+    el.appendChild(actions);
+    savedList.appendChild(el);
+  });
+}
+
+// initial render
+renderSavedList();
+
+copyLinkBtn.addEventListener('click', async ()=>{
+  const raw = sanitizeLink(urlInput.value);
+  if(!raw){
+    setStatus('Nothing to copy.', 2000); return;
+  }
+  try {
+    await navigator.clipboard.writeText(raw);
+    setStatus('Link copied to clipboard', 2000);
+  } catch(e){
+    setStatus('Copy failed — browser blocked clipboard.', 3000);
+  }
+});
+
+clearBtn.addEventListener('click', ()=>{
+  urlInput.value = '';
+  qrcodeImg.src = '';
+  meta.textContent = 'QR preview will appear here.';
+  openLink.href = '#';
+  customNameInput.value = '';
+});
+
+shortBtn.addEventListener('click', ()=>{
+  const raw = sanitizeLink(urlInput.value);
+  if(!raw){
+    setStatus('Enter a link to convert.', 2000); return;
+  }
+  const https = spotifyUriToHttps(raw);
+  urlInput.value = https;
+  setStatus('Converted to open.spotify.com link', 2000);
+});
+
+urlInput.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter') generateQR();
+});
+
+// Auto-generate initial example QR
+window.addEventListener('load', ()=> {
+  generateQR();
+});
+</script>
+</body>
+</html>
